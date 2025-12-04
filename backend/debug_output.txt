@@ -1,0 +1,68 @@
+Testing SideShift API...
+
+1. Testing Get Pair (USDC-base -> USDT-ethereum)...
+Get Pair failed: {
+  error: {
+    message: "Invalid network",
+  },
+}
+
+2. Testing Create Quote...
+Payload: {
+  depositCoin: "USDC",
+  depositNetwork: "base",
+  settleCoin: "USDT",
+  settleNetwork: "ethereum",
+  depositAmount: "10",
+  affiliateId: "4qycnejpi",
+}
+Final Error: {
+  status: 400,
+  data: {
+    error: {
+      message: "Invalid \"affiliateId\"",
+    },
+  },
+  headers: {
+    date: "Mon, 01 Dec 2025 19:50:40 GMT",
+    "content-type": "application/json; charset=utf-8",
+    "content-length": "47",
+    connection: "keep-alive",
+    "cache-control": "no-store",
+    etag: "W/\"2f-SEIpoQSOtXkV0YEtotsw5DxS0YA\"",
+    vary: "Accept-Encoding",
+    "access-control-allow-origin": "*",
+    server: "cloudflare",
+    "cf-cache-status": "DYNAMIC",
+    "cf-ray": "9a751d662e4bff73-BOM",
+    set: [Getter/Setter],
+    get: [Getter/Setter],
+    has: [Getter/Setter],
+    delete: [Getter/Setter],
+    clear: [Getter/Setter],
+    normalize: [Getter/Setter],
+    concat: [Getter/Setter],
+    toJSON: [Getter/Setter],
+    toString: [Getter/Setter],
+    getSetCookie: [Getter/Setter],
+    getContentType: [Getter/Setter],
+    setContentType: [Getter/Setter],
+    hasContentType: [Getter/Setter],
+    getContentLength: [Getter/Setter],
+    setContentLength: [Getter/Setter],
+    hasContentLength: [Getter/Setter],
+    getAccept: [Getter/Setter],
+    setAccept: [Getter/Setter],
+    hasAccept: [Getter/Setter],
+    getAcceptEncoding: [Getter/Setter],
+    setAcceptEncoding: [Getter/Setter],
+    hasAcceptEncoding: [Getter/Setter],
+    getUserAgent: [Getter/Setter],
+    setUserAgent: [Getter/Setter],
+    hasUserAgent: [Getter/Setter],
+    getAuthorization: [Getter/Setter],
+    setAuthorization: [Getter/Setter],
+    hasAuthorization: [Getter/Setter],
+    [Symbol(Symbol.iterator)]: [Function],
+  },
+}
