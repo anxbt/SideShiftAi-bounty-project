@@ -13,7 +13,7 @@ export const Navbar = () => {
                 <div className="flex justify-between items-center h-16">
                     <Link to="/" className="flex items-center gap-2">
                         <Wallet className="h-6 w-6 fill-foreground" />
-                        <span className="text-xl font-semibold">AutoShift</span>
+                        <span className="text-xl font-semibold">Anypay</span>
                     </Link>
 
                     <div className="flex items-center gap-4">

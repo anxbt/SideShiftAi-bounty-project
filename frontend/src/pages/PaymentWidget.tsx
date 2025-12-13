@@ -419,7 +419,7 @@ const PaymentWidget = () => {
 
         <div className="mt-8 pt-6 border-t border-border text-center">
           <p className="text-xs text-muted-foreground">
-            Powered by AutoShift & SideShift.ai
+            Powered by Anypay & SideShift.ai
           </p>
         </div>
       </Card>

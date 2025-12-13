@@ -46,7 +46,7 @@ const Onboarding = () => {
                                 </div>
                                 <h1 className="text-2xl font-bold mb-2">Connect Wallet</h1>
                                 <p className="text-muted-foreground mb-8">
-                                    Connect your wallet to get started with AutoShift.
+                                    Connect your wallet to get started with Anypay.
                                 </p>
                                 <div className="flex justify-center">
                                     <ConnectButton />
