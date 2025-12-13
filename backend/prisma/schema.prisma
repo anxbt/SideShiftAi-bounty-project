@@ -10,12 +10,14 @@ datasource db {
 model User {
   id            String   @id @default(cuid())
   walletAddress String   @unique
+  username      String?  @unique
   payoutWallet  String?
   payoutCoin    String?
   payoutNetwork String?
   defaultAmount Decimal?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
+  paymentLinks  PaymentLink[]
 }
 
 model Nonce {
@@ -24,4 +26,20 @@ model Nonce {
   nonce         String
   expiresAt     DateTime
   createdAt     DateTime @default(now())
+}
+
+model PaymentLink {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  slug        String   @unique
+  title       String
+  description String?
+  amount      Decimal?
+  currency    String   @default("USD")
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId])
 }

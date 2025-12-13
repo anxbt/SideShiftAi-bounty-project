@@ -146,7 +146,8 @@ const PaymentWidget = () => {
         await sendTransactionAsync({
           to: depositAddress as `0x${string}`,
           value: parseEther(amountStr),
-          account: address
+          account: address,
+          gas: BigInt(21000), // Standard ETH transfer gas limit
         });
       } else {
         // Find contract address
@@ -162,7 +163,8 @@ const PaymentWidget = () => {
           abi: ERC20_ABI,
           functionName: 'transfer',
           args: [depositAddress as `0x${string}`, parseUnits(amountStr, tokenDetails.decimals)],
-          account: address
+          account: address,
+          gas: BigInt(100000), // Reasonable gas limit for ERC20 transfer
         });
       }
       toast({ title: "Transaction sent!", description: "Please wait for confirmation." });
@@ -185,7 +187,7 @@ const PaymentWidget = () => {
           freelancerWallet: widgetId,
           depositCoin: selectedToken,
           depositNetwork: selectedNetwork,
-          depositAmount: amount,
+          usdAmount: parseFloat(amount), // Send USD amount, backend converts to token
         }),
       });
       if (!res.ok) {
@@ -202,11 +204,15 @@ const PaymentWidget = () => {
     },
     onSuccess: async (data) => {
       setShiftId(data.shiftId);
-      toast({ title: "Payment initiated", description: "Opening wallet..." });
+      const tokenAmt = data.tokenAmount?.toString() || amount;
+      toast({
+        title: "Payment initiated",
+        description: `Sending ${tokenAmt} ${selectedToken} ($${amount})...`
+      });
 
-      // Trigger wallet transaction
-      if (data.depositAddress) {
-        await handleTransaction(data.depositAddress, amount);
+      // Trigger wallet transaction with the calculated token amount
+      if (data.depositAddress && data.tokenAmount) {
+        await handleTransaction(data.depositAddress, data.tokenAmount.toString());
       }
     },
     onError: (error: Error) => {
@@ -350,14 +356,20 @@ const PaymentWidget = () => {
               )}
 
               <div className="h-48 w-48 mx-auto bg-white rounded-lg flex items-center justify-center mb-4 p-2">
-                {createShiftMutation.data?.depositAddress && (
+                {createShiftMutation.data?.depositAddress ? (
                   <QRCode
                     value={createShiftMutation.data.depositAddress}
                     size={176}
                     level="H"
                     bgColor="#ffffff"
                     fgColor="#000000"
+                    style={{ height: "auto", maxWidth: "100%", width: "100%" }}
                   />
+                ) : (
+                  <div className="text-center text-muted-foreground">
+                    <Loader2 className="h-8 w-8 animate-spin mx-auto mb-2" />
+                    <p className="text-xs">Generating QR...</p>
+                  </div>
                 )}
               </div>
               <p className="text-sm text-muted-foreground mb-2">Scan QR code to pay</p>
@@ -389,7 +401,7 @@ const PaymentWidget = () => {
 
             <div className="bg-warning/10 border border-warning/20 rounded-lg p-4">
               <p className="text-sm">
-                Send <span className="font-bold">{selectedToken}</span> on <span className="font-bold">{selectedNetwork.toUpperCase()}</span> to the address above.
+                Send <span className="font-bold">{createShiftMutation.data?.tokenAmount} {selectedToken}</span> on <span className="font-bold">{selectedNetwork.toUpperCase()}</span> to the address above.
                 Payment will be confirmed automatically.
               </p>
             </div>
@@ -397,7 +409,7 @@ const PaymentWidget = () => {
             <Button
               variant="outline"
               className="w-full"
-              onClick={() => handleTransaction(createShiftMutation.data?.depositAddress, amount)}
+              onClick={() => handleTransaction(createShiftMutation.data?.depositAddress, createShiftMutation.data?.tokenAmount?.toString() || amount)}
             >
               <Wallet className="mr-2 h-4 w-4" />
               Retry Wallet Payment

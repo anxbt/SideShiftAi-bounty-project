@@ -1,13 +1,17 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Navbar } from "@/components/Navbar";
-import { ArrowRight, Zap, Shield, Code } from "lucide-react";
+import { ArrowRight, Zap, Shield, Code, Wallet } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
 
 const Landing = () => {
+  const { user, isAuthenticated } = useAuth();
+
   return (
     <div className="min-h-screen">
       <Navbar />
-      
+
       <main>
         {/* Hero Section */}
         <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 pb-16">
@@ -21,16 +25,21 @@ const Landing = () => {
               Create embeddable payment widgets powered by SideShift. Accept crypto payments from your clients with zero hassle.
             </p>
             <div className="flex gap-4 justify-center">
-              <Link to="/widgets/new">
-                <Button size="lg" className="gap-2">
-                  Create Widget <ArrowRight className="h-4 w-4 fill-primary-foreground" />
-                </Button>
-              </Link>
-              <Link to="/dashboard">
-                <Button size="lg" variant="outline">
-                  View Dashboard
-                </Button>
-              </Link>
+              {isAuthenticated && user ? (
+                <Link to="/dashboard">
+                  <Button size="lg" className="gap-2">
+                    Go to Dashboard <ArrowRight className="h-4 w-4 fill-primary-foreground" />
+                  </Button>
+                </Link>
+              ) : (
+                <ConnectButton.Custom>
+                  {({ openConnectModal }) => (
+                    <Button size="lg" className="gap-2" onClick={openConnectModal}>
+                      Login with Wallet <Wallet className="h-4 w-4" />
+                    </Button>
+                  )}
+                </ConnectButton.Custom>
+              )}
             </div>
           </div>
         </section>

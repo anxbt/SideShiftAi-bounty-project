@@ -69,6 +69,23 @@ router.post('/verify', validateBody(verifySchema), async (req, res, next) => {
     });
 
     if (!isValidSignature) {
+      console.error('Signature verification failed');
+      console.error('Expected Message:', message);
+      console.error('Wallet:', walletAddress);
+      console.error('Signature:', signature);
+
+      // Try to recover address to see what happened
+      try {
+        const { recoverMessageAddress } = await import('viem');
+        const recovered = await recoverMessageAddress({
+          message,
+          signature: signature as `0x${string}`
+        });
+        console.error('Recovered Address:', recovered);
+      } catch (e) {
+        console.error('Recovery failed:', e);
+      }
+
       return res.status(401).json({ message: 'Invalid signature' });
     }
 
@@ -91,6 +108,7 @@ router.post('/verify', validateBody(verifySchema), async (req, res, next) => {
       user: {
         id: user.id,
         walletAddress: user.walletAddress,
+        username: user.username,
         payoutWallet: user.payoutWallet,
         payoutCoin: user.payoutCoin,
         defaultAmount: user.defaultAmount?.toString() ?? null

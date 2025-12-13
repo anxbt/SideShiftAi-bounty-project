@@ -28,6 +28,7 @@ router.get('/me', requireAuth, async (req: AuthenticatedRequest, res, next) => {
     return res.json({
       id: user.id,
       walletAddress: user.walletAddress,
+      username: user.username,
       payoutWallet: user.payoutWallet,
       payoutCoin: user.payoutCoin,
       payoutNetwork: user.payoutNetwork,

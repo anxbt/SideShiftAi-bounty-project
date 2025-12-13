@@ -13,7 +13,8 @@ const createShiftSchema = z.object({
   depositNetwork: z.string().trim().min(2).optional(),
   settleCoin: z.string().trim().min(2).optional(),
   settleNetwork: z.string().trim().min(2).optional(),
-  depositAmount: z.coerce.number().positive().optional(),
+  usdAmount: z.coerce.number().positive().optional(), // Amount in USD
+  depositAmount: z.coerce.number().positive().optional(), // Direct token amount (legacy)
   refundAddress: walletAddressSchema.optional()
 });
 
@@ -30,36 +31,61 @@ router.post('/create', validateBody(createShiftSchema), async (req, res, next) =
     }
 
     const settleCoin = body.settleCoin ?? user.payoutCoin;
-    // Default settleNetwork to ethereum if not provided, as most users are on ETH for now
-    const settleNetwork = body.settleNetwork ?? 'ethereum';
-    const depositAmount = body.depositAmount ?? Number(user.defaultAmount ?? 0);
+    // Use user's configured payoutNetwork, fallback to ethereum only if nothing is set
+    const settleNetwork = body.settleNetwork ?? user.payoutNetwork ?? 'ethereum';
+    const depositNetwork = body.depositNetwork ?? 'ethereum';
 
-    if (!depositAmount || depositAmount <= 0) {
-      return res.status(400).json({ message: 'Missing deposit amount; provide value or configure defaultAmount' });
+    // Calculate deposit amount - prefer usdAmount, fallback to direct depositAmount
+    let depositAmount: number;
+    let rateInfo: { rate: string; min: string; max: string } | null = null;
+
+    if (body.usdAmount && body.usdAmount > 0) {
+      // Convert USD to token amount using SideShift rate
+      const calcResult = await sideShiftService.calcDepositFromUsd(
+        body.depositCoin,
+        depositNetwork,
+        settleCoin,
+        settleNetwork,
+        body.usdAmount
+      );
+      depositAmount = calcResult.depositAmount;
+      rateInfo = { rate: calcResult.rate, min: calcResult.min, max: calcResult.max };
+      console.log(`USD conversion: $${body.usdAmount} -> ${depositAmount} ${body.depositCoin} (rate: ${calcResult.rate})`);
+    } else if (body.depositAmount && body.depositAmount > 0) {
+      // Use direct token amount (legacy support)
+      depositAmount = body.depositAmount;
+    } else if (user.defaultAmount && Number(user.defaultAmount) > 0) {
+      // Use default amount as USD
+      const calcResult = await sideShiftService.calcDepositFromUsd(
+        body.depositCoin,
+        depositNetwork,
+        settleCoin,
+        settleNetwork,
+        Number(user.defaultAmount)
+      );
+      depositAmount = calcResult.depositAmount;
+      rateInfo = { rate: calcResult.rate, min: calcResult.min, max: calcResult.max };
+    } else {
+      return res.status(400).json({ message: 'Missing amount; provide usdAmount or configure defaultAmount' });
     }
 
     // Check if deposit and settle are the same
-    if (body.depositCoin === settleCoin && body.depositNetwork === settleNetwork) {
+    if (body.depositCoin === settleCoin && depositNetwork === settleNetwork) {
       return res.status(400).json({ message: 'Cannot swap same token on same network. Please choose a different network or token.' });
     }
 
-    // Skip getPair check as it fails for multi-network coins without network spec
-    // await sideShiftService.getPair(body.depositCoin, settleCoin);
-
     // Get user IP for SideShift API requirement
-    // Note: SideShift rejects localhost IPs (127.0.0.1, ::1), so we use a fallback for development
     const forwardedFor = req.headers['x-forwarded-for']?.toString().split(',')[0].trim();
-    const remoteAddress = req.socket.remoteAddress?.replace('::ffff:', ''); // Handle IPv6-mapped IPv4
+    const remoteAddress = req.socket.remoteAddress?.replace('::ffff:', '');
     const rawIp = forwardedFor || remoteAddress || '';
 
-    // Use a fallback IP for localhost/development (SideShift requires a real public IP)
-    // Note: SideShift blocks US/North Korea/Iran/Russia/Thailand - using a German IP as fallback
+    // Use a fallback IP for localhost/development
     const isLocalhost = !rawIp || rawIp === '127.0.0.1' || rawIp === '::1' || rawIp === 'localhost';
-    const userIp = isLocalhost ? '46.16.200.1' : rawIp; // German IP as neutral fallback
+    const userIp = isLocalhost ? '46.16.200.1' : rawIp;
 
     const quote = await sideShiftService.createQuote({
       depositCoin: body.depositCoin,
-      depositNetwork: body.depositNetwork,
+      depositNetwork,
       settleCoin,
       settleNetwork,
       depositAmount,
@@ -96,6 +122,8 @@ router.post('/create', validateBody(createShiftSchema), async (req, res, next) =
     return res.json({
       shiftId,
       depositAddress,
+      tokenAmount: depositAmount,
+      rateInfo,
       quote,
       shift
     });

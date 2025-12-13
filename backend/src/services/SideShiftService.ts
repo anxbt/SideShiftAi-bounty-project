@@ -40,6 +40,47 @@ class SideShiftService {
     return data;
   }
 
+  /**
+   * Get the rate for a trading pair
+   * Returns rate, min, max deposit amounts
+   */
+  public async getRate(depositCoin: string, depositNetwork: string, settleCoin: string, settleNetwork: string) {
+    const from = depositNetwork ? `${depositCoin.toLowerCase()}-${depositNetwork}` : depositCoin.toLowerCase();
+    const to = settleNetwork ? `${settleCoin.toLowerCase()}-${settleNetwork}` : settleCoin.toLowerCase();
+
+    const { data } = await this.client.get(`/v2/pair/${encodeURIComponent(from)}/${encodeURIComponent(to)}`);
+    return data as { rate: string; min: string; max: string; depositCoin: string; settleCoin: string };
+  }
+
+  /**
+   * Calculate deposit amount from USD value using the rate
+   * For stablecoins (USDC/USDT), settleAmount ≈ USD value
+   * So depositAmount = usdAmount / rate
+   */
+  public async calcDepositFromUsd(
+    depositCoin: string,
+    depositNetwork: string,
+    settleCoin: string,
+    settleNetwork: string,
+    usdAmount: number
+  ): Promise<{ depositAmount: number; rate: string; min: string; max: string }> {
+    // Always use USDC as a stable reference for USD pricing
+    const rateData = await this.getRate(depositCoin, depositNetwork, 'USDC', settleNetwork || 'ethereum');
+
+    const rate = parseFloat(rateData.rate);
+    const depositAmount = usdAmount / rate;
+
+    // Round to 6 decimal places (SideShift max is 6)
+    const roundedDeposit = Math.round(depositAmount * 1e6) / 1e6;
+
+    return {
+      depositAmount: roundedDeposit,
+      rate: rateData.rate,
+      min: rateData.min,
+      max: rateData.max
+    };
+  }
+
   public async createQuote(payload: Omit<QuotePayload, 'affiliateId'>, userIp?: string) {
     console.log('SideShift createQuote payload:', JSON.stringify(payload, null, 2));
     try {

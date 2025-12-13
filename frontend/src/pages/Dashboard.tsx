@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Navbar } from "@/components/Navbar";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -28,7 +29,7 @@ const Dashboard = () => {
   const queryClient = useQueryClient();
   const token = localStorage.getItem("auth_token");
 
-  const { data: user, isLoading } = useQuery({
+  const { data: user, isLoading, refetch } = useQuery({
     queryKey: ["user"],
     queryFn: async () => {
       if (!token) return null;
@@ -39,6 +40,9 @@ const Dashboard = () => {
       return res.json();
     },
     enabled: !!token,
+    staleTime: 0, // Always consider data stale to refetch on mount
+    refetchOnMount: true, // Refetch when component mounts
+    refetchOnWindowFocus: true, // Refetch when window regains focus
   });
 
   const form = useForm<SetupForm>({
@@ -49,13 +53,19 @@ const Dashboard = () => {
       payoutNetwork: "ethereum",
       defaultAmount: "",
     },
-    values: user ? {
-      payoutWallet: user.payoutWallet || "",
-      payoutCoin: user.payoutCoin || "USDT",
-      payoutNetwork: user.payoutNetwork || "ethereum",
-      defaultAmount: user.defaultAmount || "",
-    } : undefined,
   });
+
+  // Reset form when user data is loaded/updated
+  useEffect(() => {
+    if (user) {
+      form.reset({
+        payoutWallet: user.payoutWallet || "",
+        payoutCoin: user.payoutCoin || "USDT",
+        payoutNetwork: user.payoutNetwork || "ethereum",
+        defaultAmount: user.defaultAmount || "",
+      });
+    }
+  }, [user, form]);
 
   const mutation = useMutation({
     mutationFn: async (data: SetupForm) => {
@@ -163,8 +173,8 @@ const Dashboard = () => {
               <div className="space-y-2">
                 <Label htmlFor="payoutCoin">Payout Coin</Label>
                 <Select
-                  onValueChange={(value) => form.setValue("payoutCoin", value)}
-                  defaultValue={form.getValues("payoutCoin")}
+                  onValueChange={(value) => form.setValue("payoutCoin", value, { shouldDirty: true })}
+                  value={form.watch("payoutCoin")}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select coin" />
@@ -185,8 +195,8 @@ const Dashboard = () => {
               <div className="space-y-2">
                 <Label htmlFor="payoutNetwork">Payout Network</Label>
                 <Select
-                  onValueChange={(value) => form.setValue("payoutNetwork", value)}
-                  defaultValue={form.getValues("payoutNetwork")}
+                  onValueChange={(value) => form.setValue("payoutNetwork", value, { shouldDirty: true })}
+                  value={form.watch("payoutNetwork")}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select network" />

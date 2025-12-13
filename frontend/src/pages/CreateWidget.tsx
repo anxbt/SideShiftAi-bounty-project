@@ -26,6 +26,8 @@ const CreateWidget = () => {
       return res.json();
     },
     enabled: !!token,
+    staleTime: 0,
+    refetchOnMount: true,
   });
 
   if (!token) {

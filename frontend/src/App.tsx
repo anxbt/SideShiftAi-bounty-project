@@ -16,28 +16,35 @@ import SubscriptionStatus from "./pages/SubscriptionStatus";
 import BillingLogs from "./pages/BillingLogs";
 import NotFound from "./pages/NotFound";
 
+import Onboarding from "./pages/Onboarding";
+
+import { AuthProvider } from "./context/AuthContext";
+
 const queryClient = new QueryClient();
 
 const App = () => (
   <WagmiProvider config={config}>
     <QueryClientProvider client={queryClient}>
       <RainbowKitProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<Landing />} />
-              <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/widgets/new" element={<CreateWidget />} />
-              <Route path="/pay/:widgetId" element={<PaymentWidget />} />
-              <Route path="/subscription/:subscriptionId" element={<SubscriptionStatus />} />
-              <Route path="/billing" element={<BillingLogs />} />
-              {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </BrowserRouter>
-        </TooltipProvider>
+        <AuthProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<Landing />} />
+                <Route path="/onboarding" element={<Onboarding />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/widgets/new" element={<CreateWidget />} />
+                <Route path="/pay/:widgetId" element={<PaymentWidget />} />
+                <Route path="/subscription/:subscriptionId" element={<SubscriptionStatus />} />
+                <Route path="/billing" element={<BillingLogs />} />
+                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </BrowserRouter>
+          </TooltipProvider>
+        </AuthProvider>
       </RainbowKitProvider>
     </QueryClientProvider>
   </WagmiProvider>
