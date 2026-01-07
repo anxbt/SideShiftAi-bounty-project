@@ -14,6 +14,7 @@ import CreateWidget from "./pages/CreateWidget";
 import PaymentWidget from "./pages/PaymentWidget";
 import SubscriptionStatus from "./pages/SubscriptionStatus";
 import BillingLogs from "./pages/BillingLogs";
+import TransactionHistory from "./pages/TransactionHistory";
 import NotFound from "./pages/NotFound";
 
 import Onboarding from "./pages/Onboarding";
@@ -35,6 +36,7 @@ const App = () => (
                 <Route path="/" element={<Landing />} />
                 <Route path="/onboarding" element={<Onboarding />} />
                 <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/history" element={<TransactionHistory />} />
                 <Route path="/widgets/new" element={<CreateWidget />} />
                 <Route path="/pay/:widgetId" element={<PaymentWidget />} />
                 <Route path="/subscription/:subscriptionId" element={<SubscriptionStatus />} />

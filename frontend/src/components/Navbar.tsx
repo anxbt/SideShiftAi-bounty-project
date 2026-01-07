@@ -20,6 +20,9 @@ export const Navbar = () => {
                         <Link to="/dashboard">
                             <Button variant="ghost">Dashboard</Button>
                         </Link>
+                        <Link to="/history">
+                            <Button variant="ghost">History</Button>
+                        </Link>
                         <Link to="/widgets/new">
                             <Button>Create Widget</Button>
                         </Link>

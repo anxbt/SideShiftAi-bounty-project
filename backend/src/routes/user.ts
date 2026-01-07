@@ -12,7 +12,8 @@ const userSetupSchema = z.object({
   payoutWallet: walletAddressSchema,
   payoutCoin: z.string().trim().min(2, 'payoutCoin is required'),
   payoutNetwork: z.string().trim().min(2, 'payoutNetwork is required'),
-  defaultAmount: z.coerce.number().positive('defaultAmount must be positive').max(1_000_000).optional()
+  defaultAmount: z.coerce.number().positive('defaultAmount must be positive').max(1_000_000).optional(),
+  discordWebhookUrl: z.string().url().optional().or(z.literal(''))
 });
 
 router.get('/me', requireAuth, async (req: AuthenticatedRequest, res, next) => {
@@ -32,7 +33,8 @@ router.get('/me', requireAuth, async (req: AuthenticatedRequest, res, next) => {
       payoutWallet: user.payoutWallet,
       payoutCoin: user.payoutCoin,
       payoutNetwork: user.payoutNetwork,
-      defaultAmount: user.defaultAmount?.toString() ?? null
+      defaultAmount: user.defaultAmount?.toString() ?? null,
+      discordWebhookUrl: user.discordWebhookUrl ?? null
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
@@ -52,7 +54,8 @@ router.post('/setup', requireAuth, validateBody(userSetupSchema), async (req: Au
         payoutWallet: body.payoutWallet,
         payoutCoin: body.payoutCoin,
         payoutNetwork: body.payoutNetwork,
-        defaultAmount: body.defaultAmount ?? null
+        defaultAmount: body.defaultAmount ?? null,
+        discordWebhookUrl: body.discordWebhookUrl || null
       }
     });
 
@@ -62,7 +65,8 @@ router.post('/setup', requireAuth, validateBody(userSetupSchema), async (req: Au
       payoutWallet: user.payoutWallet,
       payoutCoin: user.payoutCoin,
       payoutNetwork: user.payoutNetwork,
-      defaultAmount: user.defaultAmount?.toString() ?? null
+      defaultAmount: user.defaultAmount?.toString() ?? null,
+      discordWebhookUrl: user.discordWebhookUrl ?? null
     });
   } catch (error) {
     next(error);

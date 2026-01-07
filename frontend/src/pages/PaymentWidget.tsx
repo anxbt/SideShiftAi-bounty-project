@@ -4,14 +4,17 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Copy, Loader2, CheckCircle, AlertCircle, Wallet } from "lucide-react";
+import { Copy, Loader2, CheckCircle, AlertCircle, Wallet, ExternalLink, ChevronDown, ChevronUp } from "lucide-react";
 import QRCode from "react-qr-code";
 import { useParams } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useSendTransaction, useWriteContract, useAccount, useSwitchChain, useChainId } from "wagmi";
-import { parseEther, parseUnits } from "viem";
+import { useSendTransaction, useWriteContract, useAccount, useSwitchChain, useChainId, useReadContract, usePublicClient } from "wagmi";
+import { parseEther, parseUnits, formatUnits } from "viem";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { ShiftStatusBadge } from "@/components/ShiftStatusBadge";
+import { ShiftStatus } from "@/types/shift";
+import { PaymentFAQ } from "@/components/PaymentFAQ";
 
 const API_URL = "http://localhost:4000"; // Should be in env
 
@@ -24,6 +27,26 @@ const ERC20_ABI = [
     ],
     name: "transfer",
     outputs: [{ name: "", type: "bool" }],
+    type: "function",
+  },
+  {
+    constant: false,
+    inputs: [
+      { name: "_spender", type: "address" },
+      { name: "_value", type: "uint256" },
+    ],
+    name: "approve",
+    outputs: [{ name: "", type: "bool" }],
+    type: "function",
+  },
+  {
+    constant: true,
+    inputs: [
+      { name: "_owner", type: "address" },
+      { name: "_spender", type: "address" },
+    ],
+    name: "allowance",
+    outputs: [{ name: "", type: "uint256" }],
     type: "function",
   },
 ] as const;
@@ -47,12 +70,14 @@ const PaymentWidget = () => {
   const [selectedToken, setSelectedToken] = useState("USDT");
   const [selectedNetwork, setSelectedNetwork] = useState("");
   const [shiftId, setShiftId] = useState<string | null>(null);
+  const [showFAQ, setShowFAQ] = useState(false);
 
   const { isConnected, address } = useAccount();
   const { sendTransactionAsync } = useSendTransaction();
   const { writeContractAsync } = useWriteContract();
   const { switchChainAsync } = useSwitchChain();
   const currentChainId = useChainId();
+  const publicClient = usePublicClient();
 
   // Map network names to chain IDs
   const NETWORK_TO_CHAIN_ID: Record<string, number> = {
@@ -177,9 +202,78 @@ const PaymentWidget = () => {
     }
   };
 
+  const handle1InchTransaction = async (txData: any, tokenAmount: string) => {
+    try {
+      if (!isConnected || !address || !publicClient) return;
+
+      const requiredChainId = NETWORK_TO_CHAIN_ID[selectedNetwork];
+      if (currentChainId !== requiredChainId) {
+        toast({ title: "Switching network...", description: `Please approve the network switch to ${selectedNetwork.toUpperCase()}` });
+        await switchChainAsync({ chainId: requiredChainId });
+      }
+
+      if (selectedToken !== 'ETH') {
+        // Check allowance
+        const coinData = coins.find(c => c.coin === selectedToken);
+        const tokenDetails = coinData?.tokenDetails?.[selectedNetwork];
+
+        if (!tokenDetails?.contractAddress) throw new Error("Token address not found");
+
+        const allowance = await publicClient.readContract({
+          address: tokenDetails.contractAddress as `0x${string}`,
+          abi: ERC20_ABI as any,
+          functionName: 'allowance',
+          args: [address, txData.to as `0x${string}`]
+        }) as bigint;
+
+        const requiredAmount = BigInt(txData.value === "0" ? txData.amount || parseUnits(tokenAmount, tokenDetails.decimals) : "0");
+
+        // Use a clearer check logic - if value is 0 it's likely a token swap requiring approval
+        // The 1inch API returns 'amount' in atomic units in some endpoints, but let's rely on parsed tokenAmount
+        const amountBigInt = parseUnits(tokenAmount, tokenDetails.decimals);
+
+        if (allowance < amountBigInt) {
+          toast({ title: "Approval Required", description: `Please approve ${selectedToken} for swapping` });
+          const txHash = await writeContractAsync({
+            address: tokenDetails.contractAddress as `0x${string}`,
+            abi: ERC20_ABI as any,
+            functionName: 'approve',
+            args: [txData.to as `0x${string}`, amountBigInt],
+            account: address,
+          });
+
+          toast({ title: "Approval Sent", description: "Waiting for confirmation..." });
+          await publicClient.waitForTransactionReceipt({ hash: txHash });
+          toast({ title: "Approved!", description: "Proceeding with swap..." });
+        }
+      }
+
+      // Send the Swap Transaction
+      const hash = await sendTransactionAsync({
+        to: txData.to as `0x${string}`,
+        data: txData.data as `0x${string}`,
+        value: BigInt(txData.value),
+        account: address,
+        // Let wallet estimate gas
+      });
+
+      toast({ title: "Swap Initiated!", description: "Transaction sent to 1inch Router" });
+
+    } catch (err: any) {
+      console.error("1inch Error:", err);
+      toast({ variant: "destructive", title: "Swap Failed", description: err.message || "Unknown error" });
+    }
+  };
+
   // 3. Create Shift Mutation
   const createShiftMutation = useMutation({
     mutationFn: async () => {
+      // Same-chain swaps require wallet connection for 1inch
+      const isSameNetwork = selectedNetwork === config?.payoutNetwork;
+      if (isSameNetwork && !address) {
+        throw new Error("Please connect your wallet for same-chain payments. 1inch requires a connected wallet to execute swaps.");
+      }
+
       const res = await fetch(`${API_URL}/shift/create`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -188,6 +282,7 @@ const PaymentWidget = () => {
           depositCoin: selectedToken,
           depositNetwork: selectedNetwork,
           usdAmount: parseFloat(amount), // Send USD amount, backend converts to token
+          payerWallet: address || undefined, // Required for 1inch smart routing
         }),
       });
       if (!res.ok) {
@@ -203,6 +298,20 @@ const PaymentWidget = () => {
       return res.json();
     },
     onSuccess: async (data) => {
+      // Handle 1inch Swap
+      if (data.type === '1INCH' && data.tx) {
+        toast({ title: "Smart Routing", description: "Using 1inch for optimal same-chain swap" });
+        await handle1InchTransaction(data.tx, data.tokenAmount.toString());
+        return;
+      }
+
+      // Handle Direct Transfer (Same coin same chain)
+      if (data.type === 'DIRECT_TRANSFER') {
+        toast({ title: "Direct Transfer", description: "Same coin and network detected. Sending directly." });
+        await handleTransaction(data.depositAddress, data.tokenAmount.toString());
+        return;
+      }
+
       setShiftId(data.shiftId);
       const tokenAmt = data.tokenAmount?.toString() || amount;
       toast({
@@ -234,8 +343,9 @@ const PaymentWidget = () => {
     },
     enabled: !!shiftId,
     refetchInterval: (query) => {
-      const status = query.state.data?.status;
-      return status === "completed" || status === "expired" ? false : 5000;
+      const status = query.state.data?.dbStatus;
+      // Stop polling when settled, failed, or refunded
+      return status === ShiftStatus.SETTLED || status === ShiftStatus.FAILED || status === ShiftStatus.REFUNDED ? false : 5000;
     },
   });
 
@@ -274,6 +384,17 @@ const PaymentWidget = () => {
         <div className="text-center mb-8">
           <h1 className="text-2xl font-bold mb-2">Payment Request</h1>
           <p className="text-muted-foreground mb-1">Pay to: {config.walletAddress.slice(0, 6)}...{config.walletAddress.slice(-4)}</p>
+
+          {/* Reassurance Message */}
+          <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
+            <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
+              ✓ Recipient receives: <span className="font-bold">{config.payoutCoin}</span> {config.payoutNetwork && `on ${config.payoutNetwork.toUpperCase()}`}
+            </p>
+            <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+              You can pay with any supported coin
+            </p>
+          </div>
+
           <div className="flex justify-center mt-4">
             <ConnectButton showBalance={false} />
           </div>
@@ -374,15 +495,35 @@ const PaymentWidget = () => {
               </div>
               <p className="text-sm text-muted-foreground mb-2">Scan QR code to pay</p>
 
-              {shiftStatus && (
-                <div className="mt-4">
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium ${shiftStatus.status === 'waiting' ? 'bg-yellow-100 text-yellow-800' :
-                    shiftStatus.status === 'pending' ? 'bg-blue-100 text-blue-800' :
-                      shiftStatus.status === 'completed' ? 'bg-green-100 text-green-800' :
-                        'bg-gray-100 text-gray-800'
-                    }`}>
-                    Status: {shiftStatus.status.toUpperCase()}
-                  </span>
+              {shiftStatus?.dbStatus && (
+                <div className="mt-4 space-y-2">
+                  <ShiftStatusBadge status={shiftStatus.dbStatus} />
+
+                  {/* Show transaction hashes when available */}
+                  {shiftStatus.depositHash && (
+                    <div className="text-xs">
+                      <a
+                        href={`https://etherscan.io/tx/${shiftStatus.depositHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-blue-600 hover:underline"
+                      >
+                        Deposit Tx <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
+                  {shiftStatus.settleHash && (
+                    <div className="text-xs">
+                      <a
+                        href={`https://etherscan.io/tx/${shiftStatus.settleHash}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1 text-blue-600 hover:underline"
+                      >
+                        Settlement Tx <ExternalLink className="h-3 w-3" />
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -417,7 +558,24 @@ const PaymentWidget = () => {
           </div>
         )}
 
-        <div className="mt-8 pt-6 border-t border-border text-center">
+        {/* Collapsible FAQ Section */}
+        <div className="mt-6 border-t border-border pt-6">
+          <Button
+            variant="ghost"
+            className="w-full flex items-center justify-between p-3 hover:bg-secondary/50"
+            onClick={() => setShowFAQ(!showFAQ)}
+          >
+            <span className="text-sm font-semibold">Frequently Asked Questions</span>
+            {showFAQ ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          </Button>
+          {showFAQ && (
+            <div className="mt-4">
+              <PaymentFAQ />
+            </div>
+          )}
+        </div>
+
+        <div className="mt-6 pt-6 border-t border-border text-center">
           <p className="text-xs text-muted-foreground">
             Powered by Anypay & SideShift.ai
           </p>

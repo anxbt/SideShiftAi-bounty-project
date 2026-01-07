@@ -7,17 +7,29 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum ShiftStatus {
+  CREATED
+  AWAITING_DEPOSIT
+  DEPOSIT_DETECTED
+  SETTLING
+  SETTLED
+  FAILED
+  REFUNDED
+}
+
 model User {
-  id            String   @id @default(cuid())
-  walletAddress String   @unique
-  username      String?  @unique
-  payoutWallet  String?
-  payoutCoin    String?
-  payoutNetwork String?
-  defaultAmount Decimal?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  paymentLinks  PaymentLink[]
+  id                String        @id @default(cuid())
+  walletAddress     String        @unique
+  username          String?       @unique
+  payoutWallet      String?
+  payoutCoin        String?
+  payoutNetwork     String?
+  defaultAmount     Decimal?
+  discordWebhookUrl String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+  paymentLinks      PaymentLink[]
+  shifts            Shift[]
 }
 
 model Nonce {
@@ -42,4 +54,42 @@ model PaymentLink {
   updatedAt   DateTime @updatedAt
 
   @@index([userId])
+}
+
+model Shift {
+  id      String @id @default(cuid())
+  shiftId String @unique // SideShift shift ID
+  userId  String
+  user    User   @relation(fields: [userId], references: [id])
+
+  // Shift details
+  depositCoin    String
+  depositNetwork String
+  settleCoin     String
+  settleNetwork  String
+  depositAddress String
+  settleAddress  String
+  depositAmount  Decimal
+  settleAmount   Decimal?
+
+  // Status tracking
+  status          ShiftStatus @default(CREATED)
+  sideShiftStatus String? // Raw status from SideShift API
+
+  // Transaction hashes
+  depositHash String?
+  settleHash  String?
+
+  // Timestamps
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  depositAt DateTime?
+  settledAt DateTime?
+
+  // Error handling
+  errorMessage String?
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
 }

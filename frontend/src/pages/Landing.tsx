@@ -4,6 +4,7 @@ import { Navbar } from "@/components/Navbar";
 import { ArrowRight, Zap, Shield, Code, Wallet, ArrowLeftRight, Coins, Globe } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { FreelancerFAQ } from "@/components/FreelancerFAQ";
 
 const Landing = () => {
   const { user, isAuthenticated } = useAuth();
@@ -173,23 +174,9 @@ const Landing = () => {
           </div>
         </section>
 
-        {/* CTA */}
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 text-center">
-          <div className="bg-primary/5 border border-primary/20 rounded-2xl p-12">
-            <h2 className="text-3xl font-bold mb-4">Ready to accept crypto payments?</h2>
-            <p className="text-muted-foreground mb-8 max-w-lg mx-auto">
-              Join freelancers and creators who are already getting paid in crypto — without the hassle.
-            </p>
-            {!isAuthenticated && (
-              <ConnectButton.Custom>
-                {({ openConnectModal }) => (
-                  <Button size="lg" className="gap-2" onClick={openConnectModal}>
-                    Get Started Free <ArrowRight className="h-4 w-4" />
-                  </Button>
-                )}
-              </ConnectButton.Custom>
-            )}
-          </div>
+        {/* FAQ Section */}
+        <section className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+          <FreelancerFAQ />
         </section>
       </main>
     </div>

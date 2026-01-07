@@ -96,7 +96,7 @@ All colors MUST be HSL.
     background: var(--gradient-dark);
     background-attachment: fixed;
   }
-  
+
   body::before {
     content: '';
     position: fixed;
@@ -105,7 +105,7 @@ All colors MUST be HSL.
     pointer-events: none;
     z-index: 0;
   }
-  
+
   #root {
     position: relative;
     z-index: 1;
